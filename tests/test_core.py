@@ -76,3 +76,12 @@ def test_rotation_keeps_lengths():
 def test_resample_and_labels():
     x = np.linspace(0, 1, 11, dtype=np.float32)[:, None]
     assert np.allclose(resample(x, 5)[:, 0], [0, .25, .5, .75, 1]) and LABEL_ID["KNOB"] == 16
+
+
+def test_exported_model_matches_live_use():
+    """Feeding frames one by one through the last-window route gives the same answer as the whole recording."""
+    app = pytest.importorskip("gesture.app")
+    x = np.random.default_rng(3).normal(size=(200, N_FEAT)).astype(np.float32)
+    whole, w = app.predict(x), app.EXPORT["window"]
+    for t in (150, 180, 199):
+        assert np.allclose(app.predict(x[t + 1 - w:t + 1])[-1], whole[t], atol=1e-3)

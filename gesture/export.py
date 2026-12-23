@@ -31,14 +31,17 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--checkpoint")
-    p.add_argument("--window", type=int, default=61, help="frames given to the model for each new frame")
+    p.add_argument("--window", type=int, default=129,
+                   help="frames given to the model for each new frame; 129 covers everything any model can look back on")
     a = p.parse_args()
     torch.set_num_threads(1)
     model, c = load_checkpoint(a.checkpoint or best_checkpoint(ROOT / "results" / "online"))
+    torch.backends.mha.set_fastpath_enabled(False)   # the fused attention call has no ONNX version
     path = ROOT / "results" / "gesture.onnx"
     x = torch.tensor(load_split("test", a.data)[0]["x"])[None]
-    torch.onnx.export(model, (x[:, :a.window],), str(path), input_names=["features"], output_names=["logits"],
-                      dynamic_axes={"features": {1: "frames"}, "logits": {1: "frames"}}, dynamo=False)
+    with torch.no_grad():
+        torch.onnx.export(model, (x[:, :a.window],), str(path), input_names=["features"], output_names=["logits"],
+                          dynamic_shapes=({1: torch.export.Dim("frames", min=2, max=4096)},), dynamo=True, external_data=False)
     opt = ort.SessionOptions()
     opt.intra_op_num_threads = 1
     sess = ort.InferenceSession(str(path), opt, providers=["CPUExecutionProvider"])

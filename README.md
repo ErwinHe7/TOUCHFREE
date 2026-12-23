@@ -25,7 +25,7 @@ uv run pytest                              # tests, including the check against 
 uv run python -m gesture.train_isolated    # experiment 1: single clips (5 models x 5 seeds)
 uv run python -m gesture.train_online      # experiment 2: continuous recordings (5 models x 3 seeds)
 uv run python -m gesture.eval_rules        # the rule baseline
-uv run python -m gesture.export            # best model on validation -> ONNX, with speed test
+uv run python -m gesture.export            # model with the best mean validation score -> ONNX, with speed test
 uv run python -m gesture.figures           # tables and figures from results/
 ```
 

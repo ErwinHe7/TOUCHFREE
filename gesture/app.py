@@ -53,7 +53,8 @@ class Live:
             self.__init__()
         self.t = (self.t + [t])[-EXPORT["window"]:]
         self.joints = (self.joints + [joints])[-EXPORT["window"]:]
-        p = predict(features(np.array(self.t), np.array(self.joints).reshape(-1, 21, 3)))[-1]
+        x = features(np.array(self.t), np.array(self.joints).reshape(-1, 21, 3))
+        p = predict(np.repeat(x, 2, 0) if len(x) == 1 else x)[-1]     # the exported model wants two frames or more
         fired, _ = self.decoder.step(p)
         return dict(fired=fired, open=round(float(1 - p[0]), 3), name=CLASSES[int(p[1:].argmax())],
                     p=round(float(p[1:].max()), 3))

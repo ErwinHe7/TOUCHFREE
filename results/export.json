@@ -1,14 +1,14 @@
 {
- "model": "tcn",
- "seed": 1031,
+ "model": "transformer",
+ "seed": 1033,
  "decoder": {
   "on": 0.7,
-  "off": 0.4,
+  "off": 0.3,
   "commit": 12
  },
- "window": 61,
- "max_logit_gap": 1.430511474609375e-06,
- "ms_median": 0.31957550004335644,
- "ms_p95": 0.3694455999720958,
- "size_kb": 934
+ "window": 129,
+ "max_logit_gap": 2.86102294921875e-06,
+ "ms_median": 1.4467605001300399,
+ "ms_p95": 1.563372750047165,
+ "size_kb": 817
 }

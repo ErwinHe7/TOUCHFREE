@@ -73,7 +73,7 @@ class Transformer(nn.Module):
         i = torch.arange(x.shape[1], device=x.device)
         gap = i[:, None] - i[None, :]
         blocked = (gap < 0) | (gap > self.context)
-        return self.norm(self.enc(x, mask=blocked))
+        return self.norm(self.enc(x, mask=blocked, is_causal=False))
 
 
 class GestureNet(nn.Module):
