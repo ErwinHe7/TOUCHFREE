@@ -97,7 +97,8 @@ def fig_online(s):
         if ours:
             ax.plot([x["test"]["ji"] for x in load("online", "main", m)], [i] * s["online"][m]["n"], "o", ms=4, color=c, alpha=.35)
         ax.plot(v, i, "o", ms=9, color=c, mec="white", mew=1.5, zorder=3)
-        ax.text(v + .016, i, f"{v:.2f}", va="center")
+        right = max([v] + [x["test"]["ji"] for x in load("online", "main", m)]) if ours else v
+        ax.text(right + .012, i, f"{v:.2f}", va="center")
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.set_xlim(.5, .92)
     ax.set_xlabel("Jaccard index on the official test set (small dots: single seeds)")
@@ -187,6 +188,7 @@ def fig_timeline():
                 edge = a + .13 * len(e[0]) * (s["t"][-1] - s["t"][0]) / 22
     ax.set_yticks(range(3), [r[0] for r in rows])
     ax.set_ylim(2.65, -.4)
+    ax.set_xlim(0, s["t"][-1] - s["t"][0])
     ax.set_xlabel("Seconds")
     ax.tick_params(length=0)
     ax.set_title(f"One test recording (number {s['id']})")

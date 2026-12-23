@@ -27,6 +27,7 @@ uv run python -m gesture.train_online      # experiment 2: continuous recordings
 uv run python -m gesture.eval_rules        # the rule baseline
 uv run python -m gesture.export            # model with the best mean validation score -> ONNX, with speed test
 uv run python -m gesture.figures           # tables and figures from results/
+uv run python -m gesture.errors            # what gets confused with what, and why RIGHT is sometimes named LEFT
 ```
 
 A quick check of the training code: `uv run python -m gesture.train_online --models tcn --seeds 1031 --steps 200 --tag quick`.

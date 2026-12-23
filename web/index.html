@@ -81,7 +81,7 @@ function drawHand(now) {
   if (!hand) return;
   const yaw = .35 * Math.sin(now / 5200), c = Math.cos(yaw), s = Math.sin(yaw), zoom = Math.min(w, h) * 2.3;
   const at = p => { const x = p[0] * c + p[2] * s, z = p[2] * c - p[0] * s, k = 1 / (1 + z * .9);
-    return [w * .42 + x * zoom * k, h * .5 - (p[1] + .04) * zoom * k, k]; };
+    return [w * .42 + x * zoom * k, h * .56 - (p[1] + .04) * zoom * k, k]; };
   const pts = []; for (let i = 0; i < 21; i++) pts.push(at(hand.slice(i * 3, i * 3 + 3)));
   g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
   for (let tip = 0; tip < 5; tip++) for (let i = 1; i < trail.length; i++) {      // light painted by the fingertips
