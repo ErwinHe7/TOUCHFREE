@@ -40,13 +40,16 @@ def loss_on(model, X, y):
         return torch.nn.functional.cross_entropy(model(X), torch.tensor(y)).item()
 
 
-def run(name, seed, use, data=DATA, epochs=80, patience=15, batch=32, lr=1e-3, train_share=1.0, save=None):
+def run(name, seed, use, data=DATA, epochs=80, patience=15, batch=32, lr=1e-3, train_share=1.0, velocity=True, save=None):
     torch.manual_seed(seed)
     rng = torch.Generator().manual_seed(seed)
     train, val = split_train_val(load_split("train", data), seed)
     if train_share < 1:
         train = train[:int(round(len(train) * train_share))]
     (Xtr, ytr), (Xva, yva), (Xte, yte) = [cut_segments(s) for s in (train, val, load_split("test", data))]
+    if not velocity:                                 # ablation: hand shape only, no wrist or fingertip movement
+        for X in (Xtr, Xva, Xte):
+            X[..., -6:] = 0
     model = GestureNet(name, N_FEAT, 16, *mean_std([Xtr]), pool=True)
     Xtr, ytr, Xva, Xte = torch.tensor(Xtr), torch.tensor(ytr), torch.tensor(Xva), torch.tensor(Xte)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-2)
@@ -76,7 +79,7 @@ def run(name, seed, use, data=DATA, epochs=80, patience=15, batch=32, lr=1e-3, t
     pred = predict(model, Xte)                       # the test set is read once, after stopping
     if save:
         torch.save(best_state, save)
-    return dict(model=name, seed=seed, augment=sorted(use), train_share=train_share, n_train=len(ytr),
+    return dict(model=name, seed=seed, augment=sorted(use), train_share=train_share, velocity=velocity, n_train=len(ytr),
                 params=count_parameters(model), epochs=len(curve), seconds=round(time.time() - start, 1),
                 val_f1=float(best_f1), test_acc=float(accuracy_score(yte, pred)),
                 test_f1=float(f1_score(yte, pred, average="macro")), curve=curve, pred=pred.tolist(), true=yte.tolist())
@@ -88,6 +91,7 @@ if __name__ == "__main__":
     p.add_argument("--seeds", nargs="+", type=int, default=[1031, 1032, 1033, 1034, 1035])
     p.add_argument("--augment", nargs="*", default=["rotate", "jitter", "warp", "drop"], choices=AUGMENTATIONS)
     p.add_argument("--train-share", type=float, default=1.0)
+    p.add_argument("--no-velocity", action="store_true")
     p.add_argument("--epochs", type=int, default=80)
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--tag", default="main")
@@ -97,7 +101,7 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for name in a.models:
         for seed in a.seeds:
-            r = run(name, seed, a.augment, a.data, a.epochs, train_share=a.train_share)
+            r = run(name, seed, a.augment, a.data, a.epochs, train_share=a.train_share, velocity=not a.no_velocity)
             (out / f"{a.tag}_{name}_{seed}.json").write_text(json.dumps(r))
             print(f"{a.tag:10s} {name:12s} seed {seed}  val F1 {r['val_f1']:.3f}  test acc {r['test_acc']:.3f}  "
                   f"test F1 {r['test_f1']:.3f}  {r['epochs']} epochs  {r['seconds']} s", flush=True)

@@ -4,27 +4,44 @@ import numpy as np
 from .data import CLASSES
 
 
-def decode(prob, on=0.6, off=0.4, commit=8):
-    """prob (T, 17), column 0 = no gesture. Works left to right, using only past frames.
+class Decoder:
+    """Turns probabilities into gestures one frame at a time, so the live demo and the scores share one rule.
 
     A gesture opens when P(any gesture) rises above `on` and closes when it falls below `off`.
     After `commit` frames the name is fixed: the class with the highest summed probability so far.
-    Shorter bursts are thrown away. Returns (name, start, end, frame at which the name was fixed).
+    Shorter bursts are thrown away.
     """
-    events, start, name, fixed = [], None, None, None
-    active = 1 - prob[:, 0]
-    for t in range(len(prob)):
-        if start is None and active[t] >= on:
-            start = t
-        elif start is not None and active[t] < off:
-            if name:
-                events.append((name, start, t - 1, fixed))
-            start = name = None
-        if start is not None and name is None and t - start + 1 >= commit:
-            name, fixed = CLASSES[int(prob[start:t + 1, 1:].sum(0).argmax())], t
-    if name:
-        events.append((name, start, len(prob) - 1, fixed))
-    return events
+    def __init__(self, on=0.6, off=0.4, commit=8):
+        self.on, self.off, self.commit = on, off, commit
+        self.t, self.start, self.name, self.fixed, self.total = -1, None, None, None, 0
+
+    def step(self, p):
+        """p: 17 probabilities, 0 = no gesture. Returns (name fixed at this frame or None, finished event or None)."""
+        self.t += 1
+        fired = done = None
+        active = 1 - p[0]
+        if self.start is None and active >= self.on:
+            self.start, self.total = self.t, 0
+        elif self.start is not None and active < self.off:
+            done = self.close(self.t - 1)
+        if self.start is not None and self.name is None:
+            self.total = self.total + p[1:]
+            if self.t - self.start + 1 >= self.commit:
+                fired = self.name = CLASSES[int(self.total.argmax())]
+                self.fixed = self.t
+        return fired, done
+
+    def close(self, end):
+        event = (self.name, self.start, end, self.fixed) if self.name else None
+        self.start = self.name = None
+        return event
+
+
+def decode(prob, on=0.6, off=0.4, commit=8):
+    """Whole recording at once: prob (T, 17) -> [(name, start, end, frame at which the name was fixed)]."""
+    d = Decoder(on, off, commit)
+    events = [d.step(p)[1] for p in prob] + [d.close(len(prob) - 1)]
+    return [e for e in events if e]
 
 
 def shrec_score(truth, found, classes=CLASSES):

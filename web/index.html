@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touch-free: learned hand gestures</title>
+<style>
+  :root { --ink:#efefef; --dim:#9c9c9c; --line:#30343f; --model:#338ced; --rules:#e76624; --truth:#00a888; --bg:#07080d; }
+  * { box-sizing:border-box; margin:0 }
+  html,body { height:100%; overflow:hidden; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,"Segoe UI",sans-serif }
+  #stage { position:fixed; inset:0; width:100%; height:100% }
+  header { position:fixed; top:22px; left:28px; right:28px; display:flex; gap:12px; align-items:center }
+  h1 { font-size:15px; font-weight:600; letter-spacing:.02em; margin-right:auto }
+  button,select { font:inherit; color:var(--ink); background:rgba(20,24,34,.8); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer }
+  button:hover,select:hover { border-color:#5b6377 }
+  button:focus-visible,select:focus-visible,#line:focus-visible { outline:2px solid var(--model); outline-offset:2px }
+  #name { position:fixed; left:28px; bottom:236px; font-size:clamp(52px,10vw,148px); font-weight:750; letter-spacing:-.04em; line-height:.9;
+    opacity:0; transition:opacity .35s, transform .35s; transform:translateY(12px); pointer-events:none }
+  #name.on { opacity:1; transform:none }
+  #deck { position:fixed; right:28px; top:76px; width:min(35vw,500px); perspective:1200px }
+  #deck img { width:100%; display:block; background:#fff; border-radius:10px; box-shadow:0 24px 80px rgba(51,140,237,.22) }
+  #deck img.next { animation:fromR .45s } #deck img.prev { animation:fromL .45s }
+  @keyframes fromR { from { transform:translateX(70px) rotateY(-28deg); opacity:0 } }
+  @keyframes fromL { from { transform:translateX(-70px) rotateY(28deg); opacity:0 } }
+  #deck p { color:var(--dim); font-size:13px; margin-top:8px; text-align:right }
+  #time { position:fixed; left:28px; right:28px; bottom:22px }
+  #line { width:100%; height:176px; display:block; cursor:pointer; border-radius:8px }
+  #video { position:fixed; right:28px; bottom:28px; width:240px; border-radius:10px; transform:scaleX(-1); display:none }
+  #msg { position:fixed; left:28px; top:76px; max-width:420px; color:var(--dim) }
+  .live #time, .live #pick, .live #play { display:none } .live #video { display:block } .live #name { bottom:60px }
+  @media (max-width:760px) { #deck { display:none } h1 { display:none } }
+  @media (prefers-reduced-motion:reduce) { #deck img { animation:none!important } #name { transition:none } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="3D hand"></canvas>
+<header>
+  <h1>Touch-free</h1>
+  <select id="pick" aria-label="Test recording"></select>
+  <button id="play">Pause</button>
+  <button id="cam">Use my webcam</button>
+</header>
+<p id="msg" role="status"></p>
+<div id="name" aria-live="polite"></div>
+<div id="deck"><img id="slide" alt=""><p id="count"></p></div>
+<div id="time"><canvas id="line" tabindex="0" role="slider" aria-label="Position in the recording"></canvas></div>
+<video id="video" playsinline muted></video>
+<script>
+const $ = id => document.getElementById(id);
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const TIPS = [4, 8, 12, 16, 20];
+let info, rec, frame = 0, clock = 0, playing = true, last = 0, slide = 0, live = false, hand = null, trail = [], shown = 0, seen = -1;
+
+// ---------- slides: LEFT = next, RIGHT = back, as in the presentation this project comes from
+function turn(step) {
+  if (!info.figures.length) return;
+  slide = (slide + step + info.figures.length) % info.figures.length;
+  const img = $('slide');
+  img.className = ''; void img.offsetWidth; img.className = step > 0 ? 'next' : step < 0 ? 'prev' : '';
+  img.src = '/figures/' + info.figures[slide];
+  img.alt = info.figures[slide].replace(/^\d+_|\.png$/g, '').replace(/_/g, ' ');
+  $('count').textContent = `${slide + 1} / ${info.figures.length}`;
+}
+function fire(name) {
+  $('name').textContent = name; $('name').classList.add('on'); shown = performance.now();
+  if (name === 'LEFT') turn(1);
+  if (name === 'RIGHT') turn(-1);
+}
+
+// ---------- 3D hand
+function size(c) {
+  const r = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h];
+}
+function drawHand(now) {
+  const [g, w, h] = size($('stage'));
+  const glow = g.createRadialGradient(w * .42, h * .42, 0, w * .42, h * .42, Math.max(w, h) * .7);
+  glow.addColorStop(0, '#13203a'); glow.addColorStop(.45, '#0b101d'); glow.addColorStop(1, '#07080d');
+  g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  if (!hand) return;
+  const yaw = .35 * Math.sin(now / 5200), c = Math.cos(yaw), s = Math.sin(yaw), zoom = Math.min(w, h) * 2.3;
+  const at = p => { const x = p[0] * c + p[2] * s, z = p[2] * c - p[0] * s, k = 1 / (1 + z * .9);
+    return [w * .42 + x * zoom * k, h * .5 - (p[1] + .04) * zoom * k, k]; };
+  const pts = []; for (let i = 0; i < 21; i++) pts.push(at(hand.slice(i * 3, i * 3 + 3)));
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (let tip = 0; tip < 5; tip++) for (let i = 1; i < trail.length; i++) {      // light painted by the fingertips
+    const a = at(trail[i - 1][tip]), b = at(trail[i][tip]), f = i / trail.length;
+    g.strokeStyle = `rgba(${tip === 1 ? '255,176,96' : '84,150,255'},${f * f * (tip === 1 ? .8 : .3)})`;
+    g.lineWidth = f * (tip === 1 ? 7 : 3); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+  }
+  for (const [width, alpha] of [[20, .07], [9, .2], [3, .95]]) {
+    g.strokeStyle = `rgba(150,198,255,${alpha})`;
+    for (const [a, b] of BONES) { g.lineWidth = width * pts[a][2]; g.beginPath(); g.moveTo(pts[a][0], pts[a][1]); g.lineTo(pts[b][0], pts[b][1]); g.stroke(); }
+  }
+  pts.forEach((p, i) => { g.fillStyle = TIPS.includes(i) ? 'rgba(255,214,160,.95)' : 'rgba(210,230,255,.9)';
+    g.beginPath(); g.arc(p[0], p[1], (TIPS.includes(i) ? 6 : 4) * p[2], 0, 7); g.fill(); });
+  g.globalCompositeOperation = 'source-over';
+}
+function remember(flat) { hand = flat; trail.push(TIPS.map(i => flat.slice(i * 3, i * 3 + 3))); if (trail.length > 26) trail.shift(); }
+
+// ---------- timeline: what was done, what the model said, what the old rules said
+function drawLine() {
+  const [g, w, h] = size($('line')), n = rec.t.length, left = 62, x = f => left + f / n * (w - left - 6);
+  g.fillStyle = 'rgba(11,14,22,.86)'; g.fillRect(0, 0, w, h);
+  g.font = '12px system-ui, sans-serif'; g.textBaseline = 'middle';
+  const rows = [['Truth', rec.truth, '--truth', 10], ['Model', rec.model, '--model', 58], ['Rules', rec.rules, '--rules', 106]];
+  for (const [label, events, color, y] of rows) {
+    const css = getComputedStyle(document.documentElement).getPropertyValue(color);
+    g.fillStyle = '#9c9c9c'; g.fillText(label, 14, y + 20);
+    g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(left, y, w - left - 6, 40);
+    let edge = -99;
+    for (const [name, a, b] of events) {
+      const x0 = x(a), wide = Math.max(x(b + 1) - x0 - 2, 3), text = g.measureText(name).width;
+      g.fillStyle = css; g.beginPath(); g.roundRect(x0, y + 4, wide, 14, 3); g.fill();
+      if (x0 > edge + 6) { g.fillStyle = '#d5d9e3'; g.fillText(name, x0, y + 30); edge = x0 + text; }
+    }
+  }
+  g.fillStyle = '#9c9c9c'; g.fillText(`${rec.t[Math.floor(frame)].toFixed(1)} s`, 14, h - 13);
+  g.fillStyle = '#fff'; g.fillRect(x(frame), 6, 2, h - 12);
+}
+$('line').onclick = e => { const b = $('line').getBoundingClientRect(); seek(Math.max(0, Math.min(1, (e.clientX - b.left - 62) / (b.width - 68))) * (rec.t.length - 1)); };
+$('line').onkeydown = e => { const d = { ArrowLeft: -10, ArrowRight: 10 }[e.key]; if (d) { seek(frame + d); e.preventDefault(); } };
+function seek(f) { frame = Math.max(0, Math.min(rec.t.length - 1, Math.floor(f))); clock = rec.t[frame]; seen = frame; trail = []; }
+
+async function open(id) {
+  const r = await fetch('/api/replay/' + id); rec = await r.json(); trail = []; frame = 0; clock = 0; seen = -1; playing = true; $('play').textContent = 'Pause';
+}
+$('pick').onchange = e => open(e.target.value);
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, .1); last = now;
+  if (!live && rec) {
+    if (playing) { clock += dt; if (clock > rec.t[rec.t.length - 1]) { clock = 0; frame = 0; seen = -1; trail = []; } }
+    while (frame < rec.t.length - 1 && rec.t[frame + 1] <= clock) frame++;
+    for (; seen < frame; ) { seen++; remember(rec.joints[seen]); const e = rec.model.find(m => m[3] === seen); if (e) fire(e[0]); }
+    drawLine();
+  }
+  if (now - shown > 1300) $('name').classList.remove('on');
+  drawHand(now); requestAnimationFrame(tick);
+}
+
+// ---------- webcam: MediaPipe finds the hand in the browser, the trained model runs in Python
+// Experimental. The model was trained on a HoloLens looking at the hand from behind; the webcam looks from the front,
+// so image x, y and depth all change sign to give the same view. Size: palm length is set to 8.3 cm (the training median).
+async function webcam() {
+  $('msg').textContent = 'Starting the camera…';
+  const V = '0.10.14', base = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}`;
+  const { FilesetResolver, HandLandmarker } = await import(`${base}/vision_bundle.mjs`);
+  const lm = await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(`${base}/wasm`), {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numHands: 1 });
+  const v = $('video'); v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await v.play();
+  await fetch('/api/reset', { method: 'POST' });
+  live = true; document.body.classList.add('live'); trail = []; $('msg').textContent = ''; $('cam').textContent = 'Back to recordings';
+  let busy = false;
+  const timer = setInterval(async () => {                                // 20 frames a second, like the training data
+    if (!live) { clearInterval(timer); v.srcObject.getTracks().forEach(t => t.stop()); return; }
+    const now = performance.now(), r = lm.detectForVideo(v, now);
+    if (!r.landmarks.length || busy) return;
+    const joints = toMetres(r.landmarks[0], r.worldLandmarks[0], v.videoWidth / v.videoHeight);
+    remember(joints); busy = true;
+    try { const a = await (await fetch('/api/frame', { method: 'POST', body: JSON.stringify({ t: now / 1000, joints }) })).json(); if (a.fired) fire(a.fired); }
+    finally { busy = false; }
+  }, 50);
+}
+function toMetres(img, world, aspect) {
+  const d = Math.hypot((img[9].x - img[0].x) * aspect, img[9].y - img[0].y) + 1e-6;
+  const w9 = world[9], w0 = world[0], flat = Math.hypot(w9.x - w0.x, w9.y - w0.y), palm = Math.hypot(flat, w9.z - w0.z) + 1e-6;
+  const scale = .083 / palm, metres = flat * scale / d;                  // metres per unit of picture height, at the hand
+  const wrist = [-(img[0].x - .5) * aspect * metres, -(img[0].y - .5) * metres, 0], out = [];
+  for (const p of world) out.push(wrist[0] - (p.x - w0.x) * scale, wrist[1] - (p.y - w0.y) * scale, wrist[2] - (p.z - w0.z) * scale);
+  return out;
+}
+$('cam').onclick = () => {
+  if (live) { live = false; document.body.classList.remove('live'); trail = []; seen = frame; $('cam').textContent = 'Use my webcam'; return; }
+  webcam().catch(e => { live = false; document.body.classList.remove('live'); $('msg').textContent = 'The camera could not start: ' + e.message; });
+};
+
+(async () => {
+  info = await (await fetch('/api/info')).json();
+  const swipes = r => r.names.filter(n => n === 'LEFT' || n === 'RIGHT').length;
+  info.recordings.sort((a, b) => swipes(b) - swipes(a) || a.id - b.id);
+  for (const r of info.recordings) $('pick').add(new Option(`${r.id} · ${r.names.join(', ').toLowerCase()}`, r.id));
+  turn(0); await open(info.recordings[0].id); requestAnimationFrame(t => { last = t; tick(t); });
+})();
+</script>
+</body>
+</html>
