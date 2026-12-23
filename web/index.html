@@ -146,11 +146,12 @@ function tick(now) {
 // so image x, y and depth all change sign to give the same view. Size: palm length is set to 8.3 cm (the training median).
 async function webcam() {
   $('msg').textContent = 'Starting the camera…';
-  const V = '0.10.14', base = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}`;
+  const V = '1.2.3', base = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}`;
   const { FilesetResolver, HandLandmarker } = await import(`${base}/vision_bundle.mjs`);
-  const lm = await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(`${base}/wasm`), {
-    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numHands: 1 });
+  const files = await FilesetResolver.forVisionTasks(`${base}/wasm`);
+  const load = delegate => HandLandmarker.createFromOptions(files, { runningMode: 'VIDEO', numHands: 1, baseOptions: { delegate,
+    modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' } });
+  const lm = await load('GPU').catch(() => load('CPU'));
   const v = $('video'); v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); await v.play();
   await fetch('/api/reset', { method: 'POST' });
   live = true; document.body.classList.add('live'); trail = []; $('msg').textContent = ''; $('cam').textContent = 'Back to recordings';

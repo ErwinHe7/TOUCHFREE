@@ -56,6 +56,7 @@ into this repository.
 
 - The official test set stays apart. 20% of the training recordings are held out for early stopping and for the
   three decoder settings. Seeds are 1031 to 1035, and each seed also draws a new validation split.
+- Short trial runs during development also printed test scores. No model or training setting was changed because of them.
 - The score in `gesture/online.py` gives Table 2 of the SHREC'22 paper when it is run on the result files the
   organisers published, so the numbers can be compared.
 
