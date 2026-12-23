@@ -1,0 +1,23 @@
+[project]
+name = "touchfree"
+version = "0.1.0"
+description = "Learned hand gestures for touch-free presentation control (PyTorch, SHREC'22)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "torch>=2.6",
+    "scikit-learn>=1.5",
+    "matplotlib>=3.9",
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::UserWarning"]
+
+[tool.uv]
+package = false
