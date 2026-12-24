@@ -7,6 +7,8 @@
 | GRU | 176,529 | 0.803 ± 0.013 | 0.182 ± 0.011 | 0.704 ± 0.007 | 11.0 ± 0.0 |
 | Causal TCN | 231,569 | 0.856 ± 0.003 | 0.156 ± 0.018 | 0.760 ± 0.007 | 11.0 ± 0.0 |
 | Causal Transformer | 158,801 | 0.805 ± 0.013 | 0.173 ± 0.023 | 0.710 ± 0.023 | 11.0 ± 0.0 |
+| Bi-GRU (sees the future) | 127,377 | 0.909 ± 0.014 | 0.090 ± 0.020 | 0.844 ± 0.020 | 5.7 ± 4.6 |
+| Causal TCN, no augmentation | 231,569 | 0.751 ± 0.033 | 0.209 ± 0.048 | 0.647 ± 0.045 | 10.3 ± 1.2 |
 | *Stronger (2022)* | | *0.72* | *0.34* | *0.59* | *14.8* |
 | *2ST-GCN 5F (2022)* | | *0.74* | *0.23* | *0.61* | *13.3* |
 | *TN-FSM+JD (2022)* | | *0.77* | *0.23* | *0.63* | *10.0* |
@@ -41,3 +43,10 @@
 
 | Change | Training clips | Macro F1 |
 |---|---|---|
+| Causal TCN, no augmentation | 461 | 0.970 ± 0.014 |
+| Causal TCN, plus left-right mirror | 461 | 0.992 ± 0.005 |
+| Causal TCN, no movement features | 461 | 0.758 ± 0.010 |
+| Causal TCN, 25% of the training recordings | 116 | 0.950 ± 0.015 |
+| MLP (baseline), 25% of the training recordings | 116 | 0.913 ± 0.024 |
+| Causal TCN, 10% of the training recordings | 39 | 0.868 ± 0.049 |
+| MLP (baseline), 10% of the training recordings | 39 | 0.775 ± 0.051 |

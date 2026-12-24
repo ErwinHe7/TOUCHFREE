@@ -71,3 +71,11 @@ into this repository.
 - The rules in `gesture/rules.py` are rewritten from `app/static/present.html` in my own repository
   [Generative-AI](https://github.com/ErwinHe7/Generative-AI) (MIT), made for another course. Nothing else is reused from it.
 - The code was written with a coding agent (Claude Code). The commits say so.
+
+## Results
+
+All numbers are in [results/tables.md](results/tables.md). In short: on the four control commands the learned models reach F1 0.82 to 0.86, the re-tuned rules 0.22.
+On all 16 gestures the TCN has the best Jaccard index on the test set (0.76). Validation put the Transformer first by a hair, so the demo ships that one (0.71).
+
+| ![](figures/2_rules_vs_learned.png) | ![](figures/4_per_gesture.png) |
+|---|---|
