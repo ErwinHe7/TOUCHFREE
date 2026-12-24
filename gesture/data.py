@@ -49,6 +49,8 @@ def features(t, joints):
 def load_split(split, data=DATA):
     """List of dicts with id, t, joints, x (features), y (frame labels), gestures."""
     data = Path(data)
+    if not (data / "test_annotations_fixed.txt").exists():
+        raise SystemExit("No data yet. Run: uv run python -m gesture.download")
     ann = {"train": data / "training_set" / "annotations.txt", "test": data / "test_annotations_fixed.txt"}[split]
     folder = data / {"train": "training_set", "test": "test_set"}[split]
     out = []

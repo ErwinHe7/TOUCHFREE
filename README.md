@@ -30,7 +30,7 @@ uv run python -m gesture.figures           # tables and figures from results/
 uv run python -m gesture.errors            # what gets confused with what, and why RIGHT is sometimes named LEFT
 ```
 
-A quick check of the training code: `uv run python -m gesture.train_online --models tcn --seeds 1031 --steps 200 --tag quick`.
+A quick check of the training code, once the data is there: `uv run python -m gesture.train_online --models tcn --seeds 1031 --steps 200 --tag quick`.
 No GPU is needed. On one CPU core a full online run takes 2 to 5 minutes, depending on the model.
 
 ## What is where
